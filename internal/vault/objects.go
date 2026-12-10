@@ -90,7 +90,7 @@ func writeObject(out io.Writer, in io.Reader, key []byte, object string, limit i
 
 		total += int64(n)
 		if total > limit {
-			return total, errors.New("入力が設定された容量上限を超えています")
+			return total, errInputTooLarge
 		}
 
 		if note {

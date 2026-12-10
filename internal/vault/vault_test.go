@@ -218,6 +218,64 @@ type failingInput struct{}
 // Readは入力失敗を必ず返し、本文の途中でストリームが壊れる状態を試験へ注入する。
 func (failingInput) Read([]byte) (int, error) { return 0, errors.New("input failed") }
 
+// TestPutSizedChecksQuotaBeforeReadingは1件上限とゴミ箱込みの残り容量を読取前に確認し、
+// 置換時は既存本文の容量を差し引いた結果で上限ちょうどの登録を許可することを検証する。
+func TestPutSizedChecksQuotaBeforeReading(t *testing.T) {
+	settings := DefaultSettings()
+	settings.MaxItemSize, settings.MaxTotalSize = 2*MiB, 3*MiB
+	s, _, _, _ := testStore(t, settings)
+
+	if err := s.PutSized("too-large", "file", failingInput{}, 2*MiB+1, false); !errors.Is(err, errInputTooLarge) {
+		t.Fatalf("読取前に1件上限を検出できませんでした: %v", err)
+	}
+
+	data := strings.Repeat("x", int(MiB+1))
+	if err := s.Put("trash", "file", strings.NewReader(data), false); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Delete("trash"); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := s.Put("keep", "file", strings.NewReader("old"), false); err != nil {
+		t.Fatal(err)
+	}
+
+	remainingAfterReplace := 2*MiB - 1
+	if err := s.PutSized("keep", "file", failingInput{}, remainingAfterReplace+1, true); !errors.Is(err, errInputTooLarge) {
+		t.Fatalf("読取前にゴミ箱込みの上限を検出できませんでした: %v", err)
+	}
+	if got := string(copyTestEntry(t, s, "keep")); got != "old" {
+		t.Fatalf("拒否した置換で既存本文が変わりました: %q", got)
+	}
+
+	replacement := strings.NewReader(strings.Repeat("y", int(remainingAfterReplace)))
+	if err := s.PutSized("keep", "file", replacement, remainingAfterReplace, true); err != nil {
+		t.Fatalf("置換で容量上限ちょうどの登録を拒否しました: %v", err)
+	}
+	if s.state.Total+s.state.TrashTotal != settings.MaxTotalSize {
+		t.Fatal("置換後の合計使用量が上限と一致しません")
+	}
+}
+
+// TestPutSizedEnforcesActualSizeは事前のサイズを超えて入力が増えた場合も、実際の容量超過を拒否して旧本文を維持することを検証する。
+func TestPutSizedEnforcesActualSize(t *testing.T) {
+	settings := DefaultSettings()
+	settings.MaxItemSize = MiB
+	s, _, _, _ := testStore(t, settings)
+	if err := s.Put("keep", "file", strings.NewReader("old"), false); err != nil {
+		t.Fatal(err)
+	}
+
+	in := strings.NewReader(strings.Repeat("x", int(MiB+1)))
+	if err := s.PutSized("keep", "file", in, MiB, true); !errors.Is(err, errInputTooLarge) {
+		t.Fatalf("読取中に実際の容量超過を検出できませんでした: %v", err)
+	}
+	if got := string(copyTestEntry(t, s, "keep")); got != "old" {
+		t.Fatalf("容量を超えた置換で既存本文が変わりました: %q", got)
+	}
+}
+
 // TestFailedStreamingReplaceKeepsOldDataは本文の一部を読み取った後に入力エラーが起きても、
 // 置換前の登録と本文が維持されることを検証する。
 func TestFailedStreamingReplaceKeepsOldData(t *testing.T) {

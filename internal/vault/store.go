@@ -36,6 +36,7 @@ var (
 	trashBucket      = []byte("trash")
 	stateKey         = []byte("manifest")
 	ErrEntryNotFound = errors.New("指定した登録名が見つかりません")
+	errInputTooLarge = errors.New("入力が設定された容量上限を超えています")
 )
 
 // Entryには検索・表示用情報と本文の参照だけを持ち、本文を一括読込しない。
@@ -565,10 +566,21 @@ func (s *Store) saveEntry(entry Entry, previous *Entry) error {
 	return nil
 }
 
-// Putは名前・種類・重複・ゴミ箱を含む上限を確認し、新しい本文鍵とIDで入力を分割暗号化する。
+// Putは事前にサイズが分からない入力を、読取中に容量上限を確認しながら登録する。
+func (s *Store) Put(name, kind string, in io.Reader, replace bool) error {
+	return s.put(name, kind, in, nil, replace)
+}
+
+// PutSizedは既知の入力サイズが容量上限を超える場合、本文を読み取る前に登録を拒否する。
+// サイズ取得後に入力が増える場合に備え、読取中も実際のバイト数を同じ上限で検証する。
+func (s *Store) PutSized(name, kind string, in io.Reader, size int64, replace bool) error {
+	return s.put(name, kind, in, &size, replace)
+}
+
+// putは名前・種類・重複・ゴミ箱を含む上限を確認し、新しい本文鍵とIDで入力を分割暗号化する。
 // 本文とディレクトリの同期後に索引を確定し、置換前の本文は確定後に削除する。
 // DB更新結果が不確かな場合は新本文を残すため、異常時に未参照の暗号化本文が残ることがある。
-func (s *Store) Put(name, kind string, in io.Reader, replace bool) (result error) {
+func (s *Store) put(name, kind string, in io.Reader, sizeHint *int64, replace bool) (result error) {
 	if err := ValidateName(name); err != nil {
 		return err
 	}
@@ -595,6 +607,16 @@ func (s *Store) Put(name, kind string, in io.Reader, replace bool) (result error
 		return fmt.Errorf("通常データとゴミ箱の合計登録件数は最大%d件です。trash emptyでゴミ箱を空にできます", s.state.Settings.MaxEntries)
 	}
 
+	remaining := s.state.Settings.MaxTotalSize - s.state.Total - s.state.TrashTotal
+	if previous != nil {
+		remaining += old.Size
+	}
+
+	allowed := min(s.state.Settings.MaxItemSize, remaining)
+	if sizeHint != nil && *sizeHint > allowed {
+		return s.wrapPutError(errInputTooLarge)
+	}
+
 	entry := Entry{Name: name, Kind: kind, Updated: time.Now().UTC(), Object: randomID(), Key: make([]byte, KeySize)}
 	rand.Read(entry.Key)
 	defer clear(entry.Key)
@@ -616,17 +638,11 @@ func (s *Store) Put(name, kind string, in io.Reader, replace bool) (result error
 		}
 	}()
 
-	remaining := s.state.Settings.MaxTotalSize - s.state.Total - s.state.TrashTotal
-	if previous != nil {
-		remaining += old.Size
-	}
-
-	allowed := min(s.state.Settings.MaxItemSize, remaining)
 	size, writeErr := writeObject(f, in, entry.Key, entry.Object, allowed, kind == "note")
 	syncErr := f.Sync()
 	closeErr := f.Close()
 	if err := errors.Join(writeErr, syncErr, closeErr); err != nil {
-		return fmt.Errorf("登録するデータを保存できません（1件上限%dMiB・ゴミ箱を含む合計上限%dMiB）: %w", s.state.Settings.MaxItemSize/MiB, s.state.Settings.MaxTotalSize/MiB, err)
+		return s.wrapPutError(err)
 	}
 
 	entry.Size = size
@@ -651,6 +667,11 @@ func (s *Store) Put(name, kind string, in io.Reader, replace bool) (result error
 	}
 
 	return nil
+}
+
+// wrapPutErrorは事前判定と本文保存時のエラーに、設定されている容量上限を添える。
+func (s *Store) wrapPutError(err error) error {
+	return fmt.Errorf("登録するデータを保存できません（1件上限%dMiB・ゴミ箱を含む合計上限%dMiB）: %w", s.state.Settings.MaxItemSize/MiB, s.state.Settings.MaxTotalSize/MiB, err)
 }
 
 // CopyToは暗号化本文の種類・権限・保存サイズを確認し、チャンク認証・容量・終端を検証しながら出力する。

@@ -561,13 +561,13 @@ func register(s *vault.Store, cmd command, in io.Reader, stderr io.Writer) error
 	}
 	defer f.Close()
 
-	// 進捗にはパス上の事前確認でなく、実際に開いたファイルのサイズを使う。
+	// 容量判定と進捗には、パスの再検査を避けて実際に開いたファイルのサイズを使う。
 	info, err = f.Stat()
 	if err != nil {
 		return err
 	}
 	return trackTransfer(stderr, "登録", info.Size(), func(p *transferProgress) error {
-		return s.Put(cmd.args[0], "file", p.reader(f), cmd.replace)
+		return s.PutSized(cmd.args[0], "file", p.reader(f), info.Size(), cmd.replace)
 	})
 }
 
