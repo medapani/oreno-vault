@@ -3,9 +3,15 @@
 Register-ArgumentCompleter -Native -CommandName ovault, ovault.exe -ScriptBlock {
     param($wordToComplete, $commandAst, $cursorPosition)
 
+    $optionsByScope = @{}
+    foreach ($row in ('@OVAULT_OPTIONS@' -split '\r?\n')) {
+        $scopeName, $flags = $row -split ':', 2
+        $optionsByScope[$scopeName] = $flags -split ' '
+    }
+
     $prefix = [string]$wordToComplete
     $wordStart = $cursorPosition - $prefix.Length
-    $subcommand = ''
+    $scope = 'global'
     $skipValue = $false
     $endOfOptions = $false
 
@@ -25,37 +31,58 @@ Register-ArgumentCompleter -Native -CommandName ovault, ovault.exe -ScriptBlock 
             $token = $element.Value
         }
 
-        if (-not $endOfOptions -and -not $subcommand -and $token.StartsWith('-')) {
-            if ($token -ceq '--') {
+        if (-not $endOfOptions -and $token.StartsWith('-')) {
+            if ($token -ceq '--' -and $scope -cne 'command-trash') {
                 $endOfOptions = $true
-            } elseif ($token -cmatch '^--?(dir|key-file|password-file|new-password-file)$') {
-                $skipValue = $true
-            } elseif ($token -cnotmatch '^(--?(dir|key-file|password-file|new-password-file)=|--?no-cache($|=))') {
+                continue
+            }
+
+            $name = '-' + (($token -creplace '^--?', '') -split '=', 2)[0]
+            $optionSpecs = $optionsByScope[$scope]
+            if ($optionSpecs -ccontains "$name=") {
+                $skipValue = -not $token.Contains('=')
+            } elseif ($optionSpecs -cnotcontains $name -or $name -cin @('-help', '-bash', '-powershell', '-zsh') -or
+                ($name -ceq '-balse' -and $token -cnotmatch '^--?balse=(0|f|F|false|False|FALSE)$')) {
                 return
             }
             continue
         }
 
-        if ($subcommand) {
+        if ($scope -ceq 'global') {
+            $scope = "command-$token"
+        } elseif ($scope -ceq 'command-trash' -and $token -cin @('list', 'restore', 'empty')) {
+            $scope = "trash-$token"
+        } else {
             return
         }
-        $subcommand = $token
+
+        if ($optionsByScope.Keys -cnotcontains $scope) {
+            return
+        }
+        $endOfOptions = $false
     }
 
     if ($skipValue) {
         return
     }
 
-    if (-not $subcommand) {
+    if (-not $endOfOptions -and $prefix.StartsWith('-')) {
+        $candidates = $optionsByScope[$scope]
+        # Windows PowerShell 5.1 では --out で補完を呼び出し、選択結果は -output に統一する。
+        if ($prefix.StartsWith('--') -and $prefix.Length -gt 2) {
+            $prefix = $prefix.Substring(1)
+        }
+    } elseif ($scope -ceq 'global') {
         $candidates = 'init', 'note', 'add', 'list', 'usage', 'backup', 'restore', 'verify', 'get',
             'rename', 'rm', 'trash', 'passwd', 'config', 'lock', 'balse', 'help', 'version'
-    } elseif ($subcommand -ceq 'trash') {
+    } elseif ($scope -ceq 'command-trash') {
         $candidates = 'list', 'restore', 'empty'
     } else {
         return
     }
 
     foreach ($candidate in $candidates) {
+        $candidate = $candidate.TrimEnd('=')
         if ($candidate.StartsWith($prefix, [System.StringComparison]::OrdinalIgnoreCase)) {
             [System.Management.Automation.CompletionResult]::new(
                 $candidate, $candidate, 'ParameterValue', $candidate

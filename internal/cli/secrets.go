@@ -59,7 +59,7 @@ func readPasswordWithSettings(path, prompt string, confirm bool, settings vault.
 	// メモの標準入力と競合させず、端末に直接パスワードを問い合わせる。
 	tty, err := openTerminal()
 	if err != nil {
-		return nil, errors.New("端末を開けません。自動実行では--password-fileを指定してください")
+		return nil, errors.New("端末を開けません。自動実行では-password-fileを指定してください")
 	}
 	defer tty.Close()
 

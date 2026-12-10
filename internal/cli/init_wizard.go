@@ -70,7 +70,7 @@ func initializationSettings(opts options, cmd command) (vault.Settings, error) {
 func terminalSettingsWizard(opts options, settings vault.Settings, expansion bool) (vault.Settings, error) {
 	tty, err := openTerminal()
 	if err != nil {
-		return vault.Settings{}, errors.New("設定ウィザード用の端末を開けません。自動実行では設定オプションと--password-fileを指定してください")
+		return vault.Settings{}, errors.New("設定ウィザード用の端末を開けません。自動実行では設定オプションと-password-fileを指定してください")
 	}
 	defer tty.Close()
 

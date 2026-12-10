@@ -595,7 +595,7 @@ func (s *Store) put(name, kind string, in io.Reader, sizeHint *int64, replace bo
 		defer clear(old.Key)
 
 		if !replace {
-			return errors.New("同名の登録があります。置き換える場合は--replaceを指定してください")
+			return errors.New("同名の登録があります。置き換える場合は-replaceを指定してください")
 		}
 
 		previous = &old

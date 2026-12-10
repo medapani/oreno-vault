@@ -38,13 +38,13 @@ func editNote(s noteEditStore, name string, replace bool, out io.Writer, run not
 	defer clear(entry.Key)
 
 	if exists && !replace {
-		return errors.New("同名の登録があります。編集する場合は--replaceを指定してください")
+		return errors.New("同名の登録があります。編集する場合は-replaceを指定してください")
 	}
 
 	var body bytes.Buffer
 	if exists {
 		if entry.Kind != "note" {
-			return errors.New("対話編集できるのはメモだけです。ファイル・ディレクトリはadd --replaceで更新してください")
+			return errors.New("対話編集できるのはメモだけです。ファイル・ディレクトリはadd -replaceで更新してください")
 		}
 
 		if entry.Size > int64(maxNoteEditBytes) {
@@ -118,7 +118,7 @@ func editNote(s noteEditStore, name string, replace bool, out io.Writer, run not
 
 // noteEditLimitErrorは対話編集の容量・行数上限と、大きな本文をファイル経由で編集する方法を案内するエラーを返す。
 func noteEditLimitError() error {
-	return errors.New("対話編集は本文1MiB・10000行までです。大きなメモはget --outputで取り出して編集し、note --replace 名前 < ファイルで更新してください")
+	return errors.New("対話編集は本文1MiB・10000行までです。大きなメモはget -outputで取り出して編集し、note -replace 名前 < ファイルで更新してください")
 }
 
 // validateNoteEditTextは対話編集固有の1MiB・10000行制限とUTF-8を確認し、改行・復帰・タブ以外の制御文字を拒否する。
@@ -134,7 +134,7 @@ func validateNoteEditText(text string) error {
 
 	for _, r := range text {
 		if unicode.IsControl(r) && r != '\n' && r != '\r' && r != '\t' {
-			return errors.New("対話編集に対応しない制御文字を含んでいます。get --outputで取り出して編集し、ファイルから更新してください")
+			return errors.New("対話編集に対応しない制御文字を含んでいます。get -outputで取り出して編集し、ファイルから更新してください")
 		}
 	}
 

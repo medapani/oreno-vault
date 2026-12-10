@@ -61,11 +61,11 @@ func executeTrash(s *vault.Store, cmd command, password, key []byte, out io.Writ
 }
 
 // confirmEmptyTrashは標準入力と別の端末でゴミ箱全件の完全削除を警告し、小文字yesの入力を求める。端末がなければ中止し、
-// 自動実行で確認を省くには明示的な--yesを必要とする。
+// 自動実行で確認を省くには明示的な-yesを必要とする。
 func confirmEmptyTrash(count int) error {
 	tty, err := openTerminal()
 	if err != nil {
-		return errors.New("完全削除の確認用端末を開けません。自動実行ではtrash empty --yesを指定してください")
+		return errors.New("完全削除の確認用端末を開けません。自動実行ではtrash empty -yesを指定してください")
 	}
 	defer tty.Close()
 

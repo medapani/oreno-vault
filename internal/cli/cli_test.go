@@ -345,9 +345,9 @@ func TestShellCompletion(t *testing.T) {
 		option       string
 		registration string
 	}{
-		{"--zsh", "compdef _ovault ovault"},
-		{"--bash", "-F _ovault_bash_complete ovault ovault.exe"},
-		{"--powershell", "Register-ArgumentCompleter -Native -CommandName ovault, ovault.exe"},
+		{"-zsh", "compdef _ovault ovault"},
+		{"-bash", "-F _ovault_bash_complete ovault ovault.exe"},
+		{"-powershell", "Register-ArgumentCompleter -Native -CommandName ovault, ovault.exe"},
 	}
 
 	for _, tc := range cases {
@@ -359,8 +359,19 @@ func TestShellCompletion(t *testing.T) {
 			if !strings.Contains(out.String(), tc.registration) || stderr.Len() != 0 {
 				t.Fatal("標準出力に補完スクリプトだけを出力できませんでした", stderr.String())
 			}
+			for _, scope := range []string{"command-get:-help -output=\n", "trash-empty:-help -yes", "command-list:-help -name -reverse -updated\n"} {
+				if !strings.Contains(out.String(), scope) {
+					t.Fatalf("補完スクリプトに %q がありません", scope)
+				}
+			}
 
-			for _, args := range [][]string{{tc.option, "version"}, {"version", tc.option}} {
+			previous := "-" + tc.option
+			var previousOut bytes.Buffer
+			if err := Run([]string{previous}, strings.NewReader(""), &previousOut, &stderr, "test"); err != nil || previousOut.String() != out.String() || stderr.Len() != 0 {
+				t.Fatalf("以前の補完オプション %s から同じスクリプトを取得できませんでした: %v", previous, err)
+			}
+
+			for _, args := range [][]string{{tc.option, "version"}, {"version", tc.option}, {previous, "version"}} {
 				out.Reset()
 				stderr.Reset()
 				if err := Run(args, strings.NewReader(""), &out, &stderr, "test"); err == nil || out.Len() != 0 {

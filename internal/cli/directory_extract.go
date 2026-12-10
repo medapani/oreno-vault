@@ -31,7 +31,7 @@ type directoryAttributes struct {
 // 展開処理と本文の最終認証の両方が成功した場合だけ完成ディレクトリを公開する。
 func exportDirectory(destination string, size int64, copyBody func(io.Writer) error) error {
 	if destination == "" {
-		return errors.New("ディレクトリの取り出しには--outputを指定してください")
+		return errors.New("ディレクトリの取り出しには-outputを指定してください")
 	}
 
 	if strings.EqualFold(filepath.Ext(destination), ".tar") {

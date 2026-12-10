@@ -311,7 +311,7 @@ func TestNoteCreationRejectsExistingNameBeforeOpeningEditor(t *testing.T) {
 		opened = true
 		return false, nil
 	})
-	if err == nil || opened || !strings.Contains(err.Error(), "--replace") {
+	if err == nil || opened || !strings.Contains(err.Error(), "-replace") {
 		t.Fatal("既存名で無断の編集を開始しました", err)
 	}
 

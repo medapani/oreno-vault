@@ -50,7 +50,7 @@ func configure(s *vault.Store, opts options, changes configOptions, password, ke
 	var err error
 	if len(changes.fields) == 0 {
 		if opts.passwordFile != "" {
-			return errors.New("自動実行ではconfigに設定オプションまたは--showを指定してください")
+			return errors.New("自動実行ではconfigに設定オプションまたは-showを指定してください")
 		}
 
 		next, err = terminalSettingsWizard(opts, current, true)
@@ -69,7 +69,7 @@ func configure(s *vault.Store, opts options, changes configOptions, password, ke
 	nextPassword := password
 	if opts.newPasswordFile != "" || utf8.RuneCount(password) < next.MinPasswordLength {
 		if opts.passwordFile != "" && opts.newPasswordFile == "" {
-			return errors.New("最小文字数の拡張には、新しい要件を満たす--new-password-fileを指定してください")
+			return errors.New("最小文字数の拡張には、新しい要件を満たす-new-password-fileを指定してください")
 		}
 
 		nextPassword, err = readPasswordWithSettings(opts.newPasswordFile, "設定後の要件を満たす新しいパスワード: ", true, next)
