@@ -1,0 +1,15 @@
+.DS_Store
+bin/
+
+# ローカルで使う保管データ・秘密鍵をコミットしない。
+data/
+*.enc
+*.key
+.vault.lock
+.vault-*.tmp
+
+.ovault.lock
+.ovault-*.tmp
+.ovault-objects/
+.ovault-extract-*/
+.vault-extract-*/

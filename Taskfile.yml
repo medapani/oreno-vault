@@ -1,0 +1,113 @@
+# yaml-language-server: $schema=https://taskfile.dev/schema.json
+
+version: '3'
+
+vars:
+  BINARY_NAME: "ovault"
+  VERSION:
+    sh: git describe --tags --abbrev=0 2>/dev/null || echo ""
+  LDFLAGS: '-ldflags "-s -w -X main.appVersion={{.VERSION}}"'
+  STRIP: "-trimpath -buildvcs=false"
+
+tasks:
+  list:
+    desc: タスク一覧を表示
+    cmds:
+      - task --list
+
+  build:
+    desc: マルチプラットフォームビルド
+    deps: [build-mac, build-linux, build-windows]
+
+  build-mac:
+    desc: macOS向けビルド
+    deps: [vuln]
+    cmds:
+      - echo "Building..."
+      - CGO_ENABLED=0 GOOS=darwin go build {{.STRIP}} {{.LDFLAGS}} -o bin/{{.BINARY_NAME}}-darwin .
+      - echo "Built binaries:"
+      - ls -lh bin/{{.BINARY_NAME}}-darwin
+
+  build-linux:
+    desc: Linux向けビルド
+    deps: [vuln]
+    # scratchイメージで実行できるよう、Cライブラリへの動的リンクを無効にする。
+    cmds:
+      - echo "Building for Linux..."
+      - CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build {{.STRIP}} {{.LDFLAGS}} -o bin/{{.BINARY_NAME}}-linux-amd64 .
+      - CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build {{.STRIP}} {{.LDFLAGS}} -o bin/{{.BINARY_NAME}}-linux-arm64 .
+      - echo "Built binaries:"
+      - ls -lh bin/{{.BINARY_NAME}}-linux-*
+
+  build-windows:
+    desc: Windows向けビルド（amd64）
+    deps: [vuln]
+    cmds:
+      - task: build-windows-arch
+        vars: {TARGET_ARCH: amd64}
+
+  build-windows-arch:
+    internal: true
+    env:
+      CGO_ENABLED: "0"
+      GOOS: windows
+      GOARCH: '{{.TARGET_ARCH}}'
+    cmds:
+      - go build {{.STRIP}} {{.LDFLAGS}} -o bin/{{.BINARY_NAME}}-windows-{{.TARGET_ARCH}}.exe .
+
+  run:
+    desc: macOS版のヘルプを表示
+    platforms: [darwin]
+    deps: [build-mac]
+    cmds:
+      - echo "Running..."
+      - ./bin/{{.BINARY_NAME}}-darwin help
+
+  clean:
+    desc: クリーンアップ
+    cmds:
+      - echo "Cleaning..."
+      - rm -rf bin/
+      - go clean
+
+  vuln:
+    desc: 脆弱性チェック
+    cmds:
+      - command -v govulncheck >/dev/null 2>&1 || go install golang.org/x/vuln/cmd/govulncheck@latest
+      - govulncheck ./...
+
+  test:
+    desc: テスト
+    cmds:
+      - echo "Testing..."
+      - go test -v ./...
+
+  install:
+    desc: ~/bin/ にインストール
+    platforms: [darwin]
+    deps: [build-mac]
+    cmds:
+      - echo "Installing to ~/bin/..."
+      - mkdir -p ~/bin
+      - cp bin/{{.BINARY_NAME}}-darwin ~/bin/{{.BINARY_NAME}}
+      - echo "Installed to ~/bin/{{.BINARY_NAME}}"
+
+  deps:
+    desc: 依存関係を更新
+    cmds:
+      - echo "Updating dependencies..."
+      - go mod tidy
+      - go mod download
+
+  fmt:
+    desc: フォーマット
+    cmds:
+      - echo "Formatting..."
+      - go fmt ./...
+
+  lint:
+    desc: リント
+    cmds:
+      - echo "Linting..."
+      - which golangci-lint || (echo "golangci-lint not installed. Installing..." && go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@latest)
+      - golangci-lint run ./...
