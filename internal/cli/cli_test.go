@@ -339,6 +339,38 @@ func TestHelpAndArgumentErrors(t *testing.T) {
 	}
 }
 
+// TestShellCompletionは各シェルのスクリプトだけを標準出力に出し、コマンドとの併用を拒否することを確認する。
+func TestShellCompletion(t *testing.T) {
+	cases := []struct {
+		option       string
+		registration string
+	}{
+		{"--zsh", "compdef _ovault ovault"},
+		{"--bash", "-F _ovault_bash_complete ovault ovault.exe"},
+		{"--powershell", "Register-ArgumentCompleter -Native -CommandName ovault, ovault.exe"},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.option, func(t *testing.T) {
+			var out, stderr bytes.Buffer
+			if err := Run([]string{tc.option}, strings.NewReader(""), &out, &stderr, "test"); err != nil {
+				t.Fatal(err)
+			}
+			if !strings.Contains(out.String(), tc.registration) || stderr.Len() != 0 {
+				t.Fatal("標準出力に補完スクリプトだけを出力できませんでした", stderr.String())
+			}
+
+			for _, args := range [][]string{{tc.option, "version"}, {"version", tc.option}} {
+				out.Reset()
+				stderr.Reset()
+				if err := Run(args, strings.NewReader(""), &out, &stderr, "test"); err == nil || out.Len() != 0 {
+					t.Fatal("補完オプションとコマンドを併用できました", args)
+				}
+			}
+		})
+	}
+}
+
 // TestHardLinkedSecretsRejectedはVault内にも別名を持つ鍵のハードリンクを拒否し、
 // 保存先分離をパス表記だけで判断しないことを検証する。
 func TestHardLinkedSecretsRejected(t *testing.T) {

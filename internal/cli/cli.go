@@ -17,6 +17,9 @@ const help = `個人用Vault — メモ・ファイルを暗号化して保管
 
 使い方:
   ovault [共通オプション] コマンド [コマンドオプション] [引数]
+  ovault --zsh               zsh用の補完スクリプトを出力
+  ovault --bash              Bash用の補完スクリプトを出力
+  ovault --powershell        PowerShell用の補完スクリプトを出力
 
 コマンド:
   init [設定オプション]      ウィザードで初期化。なければ鍵も生成
@@ -100,8 +103,13 @@ type command struct {
 
 // Runは引数とパスを検証し、排他取得・鍵の読込・認証・コマンド実行・後始末を統括する。秘密ファイルがVault外にあり、
 // 鍵と各パスワードファイルが別実体であることを確認し、終了時に保持した秘密を消去する。
-// help・version・lock・balseは用途に応じて通常の認証経路を使わない。
+// 補完スクリプトの出力・help・version・lock・balseは通常の認証経路を使わない。
 func Run(args []string, in io.Reader, out, stderr io.Writer, version string) (result error) {
+	if script := completionScript(args); script != "" {
+		_, err := io.WriteString(out, script)
+		return err
+	}
+
 	opts, cmd, err := parse(args, stderr)
 	if errors.Is(err, flag.ErrHelp) {
 		_, err = io.WriteString(out, help)

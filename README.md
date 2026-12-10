@@ -31,6 +31,34 @@ Windowsのコンソール（コマンドプロンプト・PowerShell・Windows T
 
 tarの内容・更新日時は復元しますが、WindowsではUnixの所有者・実行権限・アクセス権限を再現しません。Windows予約名や代替データストリームを表す名前などは、登録・展開時に拒否します。ファイル本文と索引は同期しますが、Windowsではディレクトリエントリの同期を行わないため、突然の電源断時の名前変更の永続性はファイルシステムに依存します。
 
+## シェルの補完
+
+ビルドまたはインストールした `ovault` を `PATH` に置きます。`ovault ` の後に Tab を押すとコマンドが補完されます。`ovault trash ` の後では `list`・`restore`・`empty` が候補に出ます。候補の表示に Vault の初期化や認証は不要です。
+
+### zsh
+
+`~/.zshrc` に次の行を追加します。すでに `compinit` を呼んでいる場合は、その後に追加します。
+
+```zsh
+source <(ovault --zsh)
+```
+
+### Bash
+
+`~/.bashrc` に次の行を追加します。ログインシェルで `~/.bashrc` を読み込んでいない場合は、`~/.bash_profile` に追加します。
+
+```bash
+eval "$(ovault --bash)"
+```
+
+### PowerShell
+
+Windows 11 以降の Windows PowerShell 5.1 と PowerShell 7 に対応します。`task build-windows` でビルドした場合は、`ovault-windows-amd64.exe` を `ovault.exe` という名前で `PATH` の通ったフォルダに置きます。使用する PowerShell の `$PROFILE` に次の行を追加し、PowerShell を開き直します。
+
+```powershell
+. ([scriptblock]::Create((ovault.exe --powershell | Out-String)))
+```
+
 ## はじめに
 
 `init`で初期化します。キーファイルの保存ディレクトリがなければ、親ディレクトリも含めて自動作成します。新しく作るディレクトリはmacOS・Linuxでは権限`0700`、Windowsでは利用者・SYSTEM・Administratorsだけに許可したACLを使います。既存ディレクトリの権限は変更しません。
