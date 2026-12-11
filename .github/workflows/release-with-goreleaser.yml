@@ -4,6 +4,9 @@ on:
   push:
     branches:
       - main
+  pull_request:
+    branches:
+      - main
 
 permissions:
   contents: read
@@ -28,7 +31,13 @@ jobs:
 
   release:
     needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+
+    concurrency:
+      group: release-${{ github.repository }}
+      cancel-in-progress: false
+
     # リリースとPRの作成に必要な書き込み権限は公開処理だけに付与する。
     permissions:
       contents: write
@@ -66,4 +75,3 @@ jobs:
           args: release --clean
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
